@@ -20,6 +20,7 @@ Commands (all print JSON unless noted):
   tick                        periodic job: auto-save login, daily backup
   backup                      copy all session lists to ~/Backups/claude-sessions
   label [<account>] <name>    name an account (no account = current one)
+  email <account> <address>   remember the email of an account (the app reads it from claude.ai)
   forget <account>            delete the saved login of an account
   remove <account>            remove an account: its login, name and settings; its sessions
                               move into the backups (restore them from there)
@@ -919,6 +920,34 @@ def cli_emails():
     return {a: o["emailAddress"] for a, o in cli_accounts().items() if isinstance(o.get("emailAddress"), str) and o["emailAddress"]}
 
 
+EMAILS = os.path.join(BASE, "emails.json")
+
+
+def saved_emails():
+    """{account: email} that the app read from claude.ai (see the `email` command). In its own file,
+    not in the settings: the app writes it in the background, while another command can save settings."""
+    data = read_json(EMAILS, {})
+    return {a: e for a, e in data.items() if isinstance(e, str) and e} if isinstance(data, dict) else {}
+
+
+def known_emails():
+    """{account: email} from all sources. The claude CLI wins: it is the newer sign-in."""
+    return {**saved_emails(), **cli_emails()}
+
+
+def remember_email(acc, email):
+    if not re.fullmatch(EMAIL_RE, email):
+        raise Fail("Usage: email <account> <address>")
+    write_json(EMAILS, {**saved_emails(), acc: email})
+    log(f"saved the email of {acc}")
+
+
+def forget_email(acc):
+    emails = saved_emails()
+    if emails.pop(acc, None):
+        write_json(EMAILS, emails)
+
+
 def plan_text(o):
     """Plan name from the CLI oauthAccount: organizationType, plus the Max multiplier
     from userRateLimitTier. None when the type is not known."""
@@ -961,7 +990,8 @@ def status():
     cur = current_account()
     labels = dict(s["labels"])
     cli = cli_accounts()
-    for acc, email in cli_emails().items():
+    emails = known_emails()
+    for acc, email in emails.items():
         labels.setdefault(acc, email)
     switched = switch_times()
     limits = limit_hits()
@@ -976,7 +1006,7 @@ def status():
             "savedLogin": meta is not None, "savedAt": (meta or {}).get("savedAt", 0),
             "savedMode": (meta or {}).get("mode", ""),
             "current": a == cur, "hidden": a in s["hidden"], "owned": a in s["owned"],
-            "switchedAt": switched.get(a, 0), "details": account_details(cli.get(a, {})),
+            "switchedAt": switched.get(a, 0), "details": {**account_details(cli.get(a, {})), "email": emails.get(a)},
             "limit": limits.get(a),
         })
     accounts.sort(key=lambda x: (not x["current"], -x["sessions"], -x["lastUsed"], x["id"]))
@@ -1071,9 +1101,9 @@ def report(app_settings=None, live_usage=None):
 
 
 def account_emails(st):
-    """{email: account} from the claude CLI and from the account names in status
+    """{email: account} from the known emails and from the account names in status
     (a name is often the email), so an email and its account ID get the same placeholder."""
-    out = {e: a for a, e in cli_emails().items()}
+    out = {e: a for a, e in known_emails().items()}
     for a in st["accounts"]:
         for e in re.findall(EMAIL_RE, a.get("name") or ""):
             out.setdefault(e, a["id"])
@@ -1082,11 +1112,13 @@ def account_emails(st):
 
 def cmd_list():
     st = status()
-    print(f"{'':2} {'ACCOUNT':9} {'SESSIONS':>8}  {'LOGIN':6} NAME")
+    name = lambda a: a["name"] or "(no name)"
+    width = max([len(name(a)) for a in st["accounts"]] + [4])
+    print(f"{'':2} {'ACCOUNT':9} {'SESSIONS':>8}  {'LOGIN':6} {'NAME':{width}}  EMAIL")
     for a in st["accounts"]:
         mark = "->" if a["current"] else ""
         login = "saved" if a["savedLogin"] else "-"
-        print(f"{mark:2} {a['id'][:8]:9} {a['sessions']:>8}  {login:6} {a['name'] or '(no name)'}")
+        print(f"{mark:2} {a['id'][:8]:9} {a['sessions']:>8}  {login:6} {name(a):{width}}  {a['details']['email'] or '-'}")
     print("\n-> = account the desktop app uses now.")
     if st["paused"]:
         print(f"\nStopped on usage limit: {len(st['paused'])}")
@@ -1239,6 +1271,7 @@ def finish_remove(j):
     checkpoint("moved")
     shutil.rmtree(os.path.join(PROFILES, acc), ignore_errors=True)
     checkpoint("login-deleted")
+    forget_email(acc)
     drop_from_settings(acc)
     checkpoint("settings-cleaned")
 
@@ -1639,6 +1672,10 @@ def main(argv):
         else:
             s["labels"].pop(acc, None)
         save_settings(s); out = {"ok": True}
+    elif cmd == "email":
+        if len(args) != 2:
+            raise Fail("Usage: email <account> <address>")
+        remember_email(resolve(args[0]), args[1]); out = {"ok": True}
     elif cmd == "forget":
         acc = resolve(args[0] if args else "")
         shutil.rmtree(os.path.join(PROFILES, acc), ignore_errors=True)

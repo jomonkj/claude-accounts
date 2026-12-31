@@ -23,6 +23,15 @@ public enum LiveUsageClient {
     public static func request(org: String, cookie: String) -> URLRequest? {
         guard let path = org.addingPercentEncoding(withAllowedCharacters: .alphanumerics.union(CharacterSet(charactersIn: "-_"))),
               let url = URL(string: "https://claude.ai/api/organizations/\(path)/usage") else { return nil }
+        return get(url, cookie: cookie)
+    }
+
+    /// Who the account is: claude.ai's own account record, with the email.
+    public static func accountRequest(cookie: String) -> URLRequest {
+        get(URL(string: "https://claude.ai/api/account")!, cookie: cookie)
+    }
+
+    private static func get(_ url: URL, cookie: String) -> URLRequest {
         var r = URLRequest(url: url)
         r.httpShouldHandleCookies = false
         r.setValue(cookie, forHTTPHeaderField: "Cookie")
@@ -60,6 +69,31 @@ public enum LiveUsageClient {
             }
             var out: [String: LiveAccountUsage] = [:]
             for await (id, u) in group { out[id] = u }
+            return out
+        }
+    }
+
+    /// The email in the account answer, or nil. The answer must be about `account`: a login that
+    /// belongs to another account must never put its email under this name.
+    public static func parseEmail(_ data: Data, status: Int, account: String) -> String? {
+        guard status == 200, let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              (json["uuid"] as? String)?.lowercased() == account.lowercased(),
+              let email = json["email_address"] as? String, email.contains("@") else { return nil }
+        return email
+    }
+
+    /// The email of each account in `ids`. An account with no login or no answer is left out.
+    public static func fetchEmails(_ cookies: [String: LiveCookies], ids: Set<String>, transport: @escaping Transport = urlSession) async -> [String: String] {
+        await withTaskGroup(of: (String, String?).self) { group in
+            for id in ids {
+                guard let c = cookies[id], c.ok, let cookie = c.cookie else { continue }
+                group.addTask {
+                    guard let (data, resp) = try? await transport(accountRequest(cookie: cookie)) else { return (id, nil) }
+                    return (id, parseEmail(data, status: (resp as? HTTPURLResponse)?.statusCode ?? 0, account: id))
+                }
+            }
+            var out: [String: String] = [:]
+            for await (id, email) in group { out[id] = email }
             return out
         }
     }

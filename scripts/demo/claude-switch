@@ -3,7 +3,7 @@
 # Only demo names and fake account IDs. Never ship this in a real build.
 now=$(date +%s)
 A=aaaa1111-0000-4000-8000-000000000001   # alex@example.com (current, mine)
-S=bbbb2222-0000-4000-8000-000000000002   # sam@example.com (mine, pinned)
+S=bbbb2222-0000-4000-8000-000000000002   # "Work", sam@example.com (mine, pinned)
 J=cccc3333-0000-4000-8000-000000000003   # jordan@example.com (not mine)
 T=dddd4444-0000-4000-8000-000000000004   # taylor@example.com (no saved login)
 case "$1" in
@@ -16,7 +16,7 @@ case "$1" in
   {"id": "$A", "name": "alex@example.com", "sessions": 142, "lastUsed": $((now - 60)), "savedLogin": true, "savedAt": $((now - 240)), "savedMode": "auto", "current": true, "hidden": false, "owned": true,
    "switchedAt": $((now - 3600)), "details": {"email": "alex@example.com", "displayName": "Alex", "plan": "Max 5x", "orgName": null},
    "limit": {"window": "5h", "hitAt": $((now - 2*86400)), "resets": "9pm", "resetsAt": $((now - 2*86400 + 9000))}},
-  {"id": "$S", "name": "sam@example.com (Team)", "sessions": 128, "lastUsed": $((now - 7200)), "savedLogin": true, "savedAt": $((now - 7200)), "savedMode": "switch", "current": false, "hidden": false, "owned": true,
+  {"id": "$S", "name": "Work", "sessions": 128, "lastUsed": $((now - 7200)), "savedLogin": true, "savedAt": $((now - 7200)), "savedMode": "switch", "current": false, "hidden": false, "owned": true,
    "switchedAt": $((now - 7200)), "details": {"email": "sam@example.com", "displayName": "Sam", "plan": "Team (5x)", "orgName": "Example Co"},
    "limit": {"window": "5h", "hitAt": $((now - 1800)), "resets": "4:50pm", "resetsAt": $((now + 5400))}},
   {"id": "$J", "name": "jordan@example.com", "sessions": 37, "lastUsed": $((now - 3*86400)), "savedLogin": true, "savedAt": $((now - 3*86400)), "savedMode": "switch", "current": false, "hidden": false, "owned": false,

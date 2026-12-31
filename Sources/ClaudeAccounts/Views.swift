@@ -57,6 +57,10 @@ struct AccountRow: View {
                 Avatar(account: account)
                 VStack(alignment: .leading, spacing: 3) {
                     titleLine
+                    if let email = account.emailLine {
+                        Text(email).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                            .help(email)
+                    }
                     if let line = account.detailsLine {
                         Text(line).font(.system(size: 11)).foregroundStyle(.secondary).lineLimit(1).truncationMode(.tail)
                     }
@@ -139,7 +143,7 @@ struct LiveUsageToggle: View {
         .buttonStyle(.plain)
         .disabled(store.busy != nil)
         .help(on ? "Live usage from claude.ai is on. Click to turn it off."
-                 : "Show the 5-hour and weekly usage of each account, live from claude.ai. The app sends one request to claude.ai for each account, with that account's own saved login. macOS asks one time for the \"Claude Safe Storage\" key.")
+                 : "Show the 5-hour and weekly usage of each account, live from claude.ai. The app sends one request to claude.ai for each account, with that account's own saved login, and one more to read an email it does not know. macOS asks one time for the \"Claude Safe Storage\" key.")
     }
 }
 

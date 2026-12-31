@@ -115,6 +115,17 @@ check "details from the CLI config" '[ "$(acct BBBB "a[\"details\"]")" = "{'"'"'
 check "only the email when the CLI config has no more" '[ "$(acct AAAA "a[\"details\"]")" = "{'"'"'email'"'"': '"'"'b@example.com'"'"', '"'"'displayName'"'"': None, '"'"'plan'"'"': None, '"'"'orgName'"'"': None}" ]'
 mkdir -p "$A/claude-code-sessions/CCCCCCCC-3/org3"
 check "all details null without CLI config" '[ "$(acct CCCC "list(a[\"details\"].values())")" = "[None, None, None, None]" ]'
+E email CCCCCCCC cc@example.com >/dev/null
+check "an email from the app is in the details" '[ "$(acct CCCC "a[\"details\"][\"email\"]")" = cc@example.com ]'
+check "an account with no name gets its email as the name" '[ "$(acct CCCC "a[\"name\"]")" = cc@example.com ]'
+E label CCCCCCCC Saturday >/dev/null
+check "a renamed account keeps its email" '[ "$(acct CCCC "a[\"name\"], a[\"details\"][\"email\"]")" = "Saturday cc@example.com" ]'
+check "the list shows the name and the email" 'E list | grep CCCCCCCC | grep -q "Saturday  *cc@example.com"'
+E email AAAAAAAA old@example.com >/dev/null
+check "the CLI email wins over a saved one" '[ "$(acct AAAA "a[\"details\"][\"email\"]")" = b@example.com ]'
+check "a bad email or an unknown account is refused" '! E email CCCCCCCC "not an email" >/dev/null && ! E email EEEE e@example.com >/dev/null'
+check "the email is not in the log" '! grep -q "cc@example.com" "$CLAUDE_SWITCH_HOME/switch.log"'
+rm "$CLAUDE_SWITCH_HOME/emails.json"; E label CCCCCCCC "" >/dev/null
 plan_of() { # <organizationType> <userRateLimitTier> -> plan text of account B
   echo "{\"oauthAccount\":{\"accountUuid\":\"BBBBBBBB-2\",\"organizationType\":\"$1\",\"userRateLimitTier\":\"$2\"}}" > "$HOME/.claude.json"
   acct BBBB 'a["details"]["plan"]'
@@ -305,7 +316,9 @@ check "...and changes nothing" '[ -f "$S/$D/org4/local_d1.json" ] && [ -d "$CLAU
 echo '{"op":"switch","step":"started"}' > "$CLAUDE_SWITCH_HOME/journal.json"
 check "remove with a pending recovery is refused" '! E remove DDDDDDDD >/dev/null && grep -q "recover" "$T/err"'
 rm "$CLAUDE_SWITCH_HOME/journal.json"
+E email DDDDDDDD d@example.com >/dev/null
 out="$(E remove DDDDDDDD)"
+check "saved email removed" '! grep -q "$D" "$CLAUDE_SWITCH_HOME/emails.json"'
 check "remove succeeds" 'echo "$out" | grep -q "\"ok\": true"'
 bk="$(echo "$out" | /usr/bin/python3 -c "import json,sys;print(json.load(sys.stdin)['backup'])")"
 check "account is gone from status" '! E status | grep -q "$D"'

@@ -129,6 +129,10 @@ struct AccountsTab: View {
                         Avatar(account: a, size: 22)
                         VStack(alignment: .leading, spacing: 0) {
                             Text(a.title).lineLimit(1).truncationMode(.middle)
+                            if let email = a.emailLine {
+                                Text(email).font(.caption).foregroundStyle(.secondary).lineLimit(1).truncationMode(.middle)
+                                    .help(email)
+                            }
                             Text(a.settingsSubtitle).font(.caption2).foregroundStyle(.secondary)
                                 .lineLimit(1).truncationMode(.middle)
                         }
@@ -183,7 +187,7 @@ struct AccountsTab: View {
             }
             Divider()
             EngineToggle(title: "Show live usage from claude.ai",
-                         help: "Shows the 5-hour and weekly usage under each account. The app sends one request to claude.ai for each account, with that account's own saved login. macOS asks you one time to allow access to the \"Claude Safe Storage\" key. Off by default.",
+                         help: "Shows the 5-hour and weekly usage under each account. The app sends one request to claude.ai for each account, with that account's own saved login, and one more to read an email it does not know. macOS asks you one time to allow access to the \"Claude Safe Storage\" key. Off by default.",
                          key: "liveUsage", value: \.liveUsageOn)
             if let problem = store.liveUsageProblem {
                 Label(problem, systemImage: "exclamationmark.triangle").font(.caption).foregroundStyle(.orange)

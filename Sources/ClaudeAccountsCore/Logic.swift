@@ -14,6 +14,12 @@ public extension Status {
 
     func account(_ id: String) -> Account? { accounts.first(where: { $0.id == id }) }
 
+    /// Accounts whose email is not known and whose usage was just read, so their login works and
+    /// claude.ai can say the email.
+    func accountsWithoutEmail(usage: [String: LiveAccountUsage]) -> Set<String> {
+        Set(accounts.filter { $0.details?.email == nil && usage[$0.id]?.ok == true }.map(\.id))
+    }
+
     /// Accounts to list. The current account always shows, even when hidden.
     func visibleAccounts(showHidden: Bool) -> [Account] {
         accounts.filter { showHidden || !$0.hidden || $0.current }

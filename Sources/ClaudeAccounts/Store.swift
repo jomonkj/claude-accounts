@@ -23,6 +23,8 @@ final class Store: ObservableObject {
     /// The Claude Safe Storage password, kept in memory only for this launch. Never written anywhere.
     private var safeStorage: String?
     private var liveUsageRunning = false
+    /// Accounts whose email was asked from claude.ai in this launch, so each is asked one time.
+    private var emailAsked: Set<String> = []
     private var lastUpdateCheck = Date.distantPast
     static var version: String { Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.0.0" }
     private var windows: [String: NSWindow] = [:]
@@ -93,7 +95,7 @@ final class Store: ObservableObject {
         }
         guard status?.settings.liveUsageOn == true else {
             if !liveCache.isEmpty { liveCache = [:]; saveLiveCache() }
-            liveUsageProblem = nil; safeStorage = nil; lastLiveAttempt = nil
+            liveUsageProblem = nil; safeStorage = nil; lastLiveAttempt = nil; emailAsked = []
             return
         }
         guard !liveUsageRunning, force || LiveSchedule.due(lastAttempt: lastLiveAttempt, now: now, panelOpened: panelOpened)
@@ -119,6 +121,18 @@ final class Store: ObservableObject {
         let merged = LiveUsageCache.merge(liveCache, result, now: Date().timeIntervalSince1970)
         if merged != liveCache { liveCache = merged; saveLiveCache() }
         warnIfNearLimit()
+        await readMissingEmails(cookies.accounts, usage: result)
+    }
+
+    /// Read the emails the engine does not know from claude.ai. The engine keeps them, so each
+    /// account needs this one time.
+    private func readMissingEmails(_ cookies: [String: LiveCookies], usage: [String: LiveAccountUsage]) async {
+        let ids = (status?.accountsWithoutEmail(usage: usage) ?? []).subtracting(emailAsked)
+        guard !ids.isEmpty else { return }
+        emailAsked.formUnion(ids)
+        let emails = await LiveUsageClient.fetchEmails(cookies, ids: ids)
+        for (id, email) in emails { _ = await engine.run(["email", id, email]) }
+        if !emails.isEmpty { await refresh() }
     }
 
     /// The 90% warning is on by default (Settings → General); an app setting, like the shortcuts.

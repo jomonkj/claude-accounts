@@ -130,6 +130,7 @@ The install links two commands: `claude-accounts` (a table of accounts) and `cla
 | `mine` / `not-mine <account>` | Mark an account as yours (sync uses only these) |
 | `backup`, `backups`, `restore <name>` | Make, list and restore backups |
 | `label [<account>] <name>` | Name an account |
+| `email <account> <address>` | Set the email shown under an account's name (live usage reads it from claude.ai) |
 | `forget <account>` | Delete the saved login of an account |
 | `remove <account>` | Remove an account; its sessions move into the backups |
 | `hide` / `unhide <account>` | Hide an account from the list |
@@ -152,9 +153,9 @@ Run `claude-switch help` to see all commands.
 
 Live usage is **off** until you turn it on. When it is on:
 
-- **What is sent:** one request to claude.ai for each account with a saved login (`GET /api/organizations/<org>/usage`), with that account's own cookies. Nothing else, and to nowhere else. It reads every 10 minutes, and when you open the panel if the last read is 2 minutes old or more.
+- **What is sent:** one request to claude.ai for each account with a saved login (`GET /api/organizations/<org>/usage`), with that account's own cookies. For an account whose email is not known, one more request (`GET /api/account`) reads it, one time. Nothing else, and to nowhere else. It reads every 10 minutes, and when you open the panel if the last read is 2 minutes old or more.
 - **The Keychain dialog:** the saved cookies are encrypted with the "Claude Safe Storage" key, the same key the Claude app uses. macOS asks you one time to allow Claude Accounts to use it. The app is not notarized, so macOS can ask again after an update. Never allow `/usr/bin/security` with "Always Allow": that would let any program read the key.
-- **What is kept:** the key stays in memory until the app quits. The engine decrypts a copy of each cookie file and gives the cookies only to the app, through a pipe. They are never written to disk. The app keeps the last good usage (percents, reset times, the read time) in its preferences, so a failed read still shows the last value with its age.
+- **What is kept:** the key stays in memory until the app quits. The engine decrypts a copy of each cookie file and gives the cookies only to the app, through a pipe. They are never written to disk. The app keeps the last good usage (percents, reset times, the read time) in its preferences, so a failed read still shows the last value with its age. The engine keeps the emails in `emails.json` in the app's folder, so the panel can show the email under each account name.
 - **The risk:** the usage request is not a public interface. claude.ai can change it at any time. Then the panel shows "Usage unavailable" until the app is updated. The test and the design are in [docs/usage-live.md](docs/usage-live.md).
 
 ## Safety design

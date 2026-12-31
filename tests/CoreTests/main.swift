@@ -272,13 +272,19 @@ func main() async {
     check("never switched shows a dash", b.switchedText == "—" && c.switchedText == "—")
     check("switch time is relative", a.switchedText.hasSuffix("ago"))
     check("panel details line skips an email that is the title", b.detailsLine == "Team (5x) · Example Co")
-    check("panel details line shows only known fields", a.detailsLine == "a@example.com")
+    check("no panel details line when only the email is known", a.detailsLine == nil)
+    check("email line under a name without the email", a.emailLine == "a@example.com")
+    check("no email line when the name has the email", b.emailLine == nil)
+    check("no email line when the email is not known", c.emailLine == nil)
     check("no panel details line without details", c.detailsLine == nil)
     let labelled = variant { $0[1]["name"] = "Work" }
     let clock = Date(timeIntervalSince1970: 1794100000)
     check("a time slightly in the future reads as past, not \"in 0 seconds\"", !Account.relative(1794100000.4, now: clock).hasPrefix("in "))
-    check("panel details line: plan and org first, email last", labelled.account(B)!.detailsLine == "Team (5x) · Example Co · jomon@example.com")
-    check("settings subtitle has name, email and short ID", b.settingsSubtitle == "Jomon · bbbb2222")
+    check("renamed account: email on its own line, plan and org on the next",
+          labelled.account(B)!.emailLine == "jomon@example.com" && labelled.account(B)!.detailsLine == "Team (5x) · Example Co")
+    let capital = variant { $0[1]["name"] = "Jomon@Example.com" }
+    check("the name has the email in other letter case", capital.account(B)!.emailLine == nil)
+    check("settings subtitle has display name and short ID", labelled.account(B)!.settingsSubtitle == "Jomon · bbbb2222")
 
     print("Live usage")
     let echo = await engine.run(["stdin"], input: "pw-123\n")
@@ -311,6 +317,26 @@ func main() async {
     check("fetch: an account without a login sends no request", usage["cccc3333-0000-0000-0000-000000000000"]?.error == "no-login")
     check("fetch: a network error is network", usage[B]?.error == "network" && usage[A]?.ok == true)
     check("live usage setting decoded", s.settings.liveUsageOn)
+
+    print("Emails from claude.ai")
+    let who = LiveUsageClient.accountRequest(cookie: "sessionKey=FAKE-A")
+    check("email request: the account URL, the account's cookie, no cookie store", who.url?.absoluteString == "https://claude.ai/api/account"
+          && who.value(forHTTPHeaderField: "Cookie") == "sessionKey=FAKE-A" && !who.httpShouldHandleCookies)
+    let mine = Data("{\"uuid\":\"\(A)\",\"email_address\":\"new@example.com\",\"memberships\":[]}".utf8)
+    check("email of the account", LiveUsageClient.parseEmail(mine, status: 200, account: A) == "new@example.com")
+    check("an answer about another account gives no email", LiveUsageClient.parseEmail(mine, status: 200, account: B) == nil)
+    check("an error or HTML gives no email", LiveUsageClient.parseEmail(mine, status: 403, account: A) == nil
+          && LiveUsageClient.parseEmail(Data("<html>".utf8), status: 200, account: A) == nil)
+    let asked = Locked<[String]>([])
+    let emails = await LiveUsageClient.fetchEmails(cookies, ids: [A, "cccc3333-0000-0000-0000-000000000000"]) { r in
+        asked.mutate { $0.append(r.value(forHTTPHeaderField: "Cookie") ?? "") }
+        return (mine, HTTPURLResponse(url: r.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!)
+    }
+    check("only the asked accounts with a login send a request", asked.value == ["sessionKey=FAKE-A; lastActiveOrg=org-a"] && emails == [A: "new@example.com"])
+    let good = LiveAccountUsage(ok: true, limits: [], error: nil)
+    let noEmail = variant { $0[0]["details"] = NSNull(); $0[1]["details"] = NSNull() }
+    check("ask only for an unknown email with a working login", noEmail.accountsWithoutEmail(usage: [A: good, B: .failed("http-401")]) == [A])
+    check("a known email is not asked again", s.accountsWithoutEmail(usage: [A: good, B: good]).isEmpty)
     let t0: Double = 1794133200  // 2026-11-08 3:50 PM in Asia/Calcutta; the session resets at 4:50 PM
     let ist2 = TimeZone(identifier: "Asia/Calcutta")!
     let cache = LiveUsageCache.merge([:], usage, now: t0)
