@@ -37,19 +37,21 @@ public struct Account: Identifiable, Decodable, Equatable, Sendable {
         return l.windowName + " · " + f.localizedString(for: Date(timeIntervalSince1970: l.hitAt), relativeTo: now)
     }
 
-    /// Panel line: plan, organization, then email (when the title does not already have it), only
-    /// the fields that are known. The email goes last, so a long line cuts the email, not the plan.
-    /// Nil when none is known.
+    /// The line under the account name: its email. Nil when the email is not known, or when the
+    /// name already has it.
+    public var emailLine: String? {
+        details?.email.flatMap { name.localizedCaseInsensitiveContains($0) ? nil : $0 }
+    }
+
+    /// Panel line: plan and organization, only the fields that are known. Nil when none is known.
     public var detailsLine: String? {
-        let email = details?.email.flatMap { name.contains($0) ? nil : $0 }
-        let parts = [details?.plan, details?.orgName, email].compactMap { $0 }
+        let parts = [details?.plan, details?.orgName].compactMap { $0 }
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
-    /// Second line in Settings → Accounts: display name, email (when not in the title), short ID.
+    /// Last line in Settings → Accounts: display name and short ID.
     public var settingsSubtitle: String {
-        let email = details?.email.flatMap { name.contains($0) ? nil : $0 }
-        return ([details?.displayName, email].compactMap { $0 } + [String(id.prefix(8))]).joined(separator: " · ")
+        ([details?.displayName].compactMap { $0 } + [String(id.prefix(8))]).joined(separator: " · ")
     }
 
     /// Short name for the menu bar: first word of the name, or the first 4 characters of the ID.

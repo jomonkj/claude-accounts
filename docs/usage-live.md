@@ -62,6 +62,15 @@ Cloudflare challenges some HTTP clients even with valid cookies. Tested on 2026-
 
 So the engine only decrypts the cookies (`usage-cookies`, password on stdin, output only through the pipe to the app). The **app** sends the request with `URLSession`, in an ephemeral session with no cookie storage and no cache. With the engine's Python, every account got HTTP 403. With `URLSession`, the panel matched the Usage page for 2 accounts.
 
+## 3c. The email of each account
+
+The Claude Code sign-in file (`~/.claude.json`) has the email of one account only, the one signed in to the CLI. For the other accounts the app reads it with the same login:
+
+- One `GET https://claude.ai/api/account`. The app uses `email_address`, and only when `uuid` is the account it asked for.
+- It asks only when the email is not known and the usage read of that account just worked, at most one time for each launch. The engine keeps the answer in `emails.json`.
+
+Tested on 2026-12-31 with the installed app: 3 saved logins with no known email, one of them the active account. All 3 answers had both fields, and the engine saved the 3 emails. If claude.ai changes the fields, the panel shows no email for an account that is not read yet.
+
 ## 4. Risks
 
 - **Private request.** claude.ai can change or remove it at any time, with no notice. Most of the response is internal code names.
@@ -81,6 +90,6 @@ So the engine only decrypts the cookies (`usage-cookies`, password on stdin, out
 - Accounts: only accounts with a saved login. The active account uses the live Claude cookies, so it needs no saved profile.
 - Refresh: every 10 minutes, and when the panel opens if the last value is older than 2 minutes. A failure keeps the last value with its age.
 - Shown: each entry of `limits` (session, weekly, Fable) with its percent and reset time, per account. An unknown `kind` is shown with its own name, not dropped.
-- What is sent where: one GET to claude.ai for each account, with that account's own cookies. Nothing else.
+- What is sent where: one GET to claude.ai for each account, with that account's own cookies, and one more for an email that is not known (section 3c). Nothing else.
 
 The closed tickets #33–#36 (weekly usage, bars, 90% warning) can be planned again on this source.
